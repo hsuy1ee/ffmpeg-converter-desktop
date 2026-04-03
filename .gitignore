@@ -1,0 +1,17 @@
+node_modules/
+dist/
+output/
+.runtime/
+coverage/
+
+# Local runtime dependencies and assets not suitable for source control
+/ffmpeg/
+/font/
+
+# Local test media and scratch data
+samples/
+sample.wav
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
