@@ -7,6 +7,9 @@ This project contains the local logic-layer scaffold for the Windows FFmpeg form
 ```bash
 npm run dev -- doctor
 npm run build
+npm run dev:desktop
+npm run start:desktop
+npm run build
 npm run start -- doctor
 ```
 
@@ -18,6 +21,7 @@ npm run start -- doctor
 - Command preview generation
 - Task manager skeleton with bounded concurrency
 - JSON log and preset storage
+- Electron desktop shell with preload bridge
 
 ## Local dependency layout
 

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FFmpeg Converter Desktop</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="brand-block">
+          <div class="eyebrow">FFmpeg Converter</div>
+          <h1>桌面应用基线</h1>
+          <p>当前页面用于验证 Electron 壳、字体接入和逻辑层桥接接口。</p>
+        </div>
+        <div class="panel">
+          <div class="panel-title">下一步</div>
+          <ul class="todo-list">
+            <li>把任务列表接到真实 Task API</li>
+            <li>把参数面板接到预设和命令生成逻辑</li>
+            <li>把事件流接到文件级进度与状态</li>
+          </ul>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <section class="hero-card">
+          <div class="hero-copy">
+            <div class="eyebrow">Desktop Runtime</div>
+            <h2>前端现在可以直接联调真实任务接口</h2>
+            <p>
+              这不是最终界面，而是一个可用的桌面宿主。现在已经可以在窗口内创建任务、启动转换、取消任务，并看到状态事件。
+            </p>
+          </div>
+          <div class="status-cluster" id="runtime-status"></div>
+        </section>
+
+        <section class="grid">
+          <article class="panel">
+            <div class="panel-title">任务操作</div>
+            <div class="control-stack">
+              <div class="button-row">
+                <button id="pick-files-btn" class="action-btn">选择文件</button>
+                <button id="pick-folder-btn" class="action-btn secondary">选择文件夹</button>
+              </div>
+              <div class="selected-files" id="selected-files">还没有选择任何输入文件。</div>
+              <div class="form-row">
+                <label>
+                  输出格式
+                  <select id="format-select">
+                    <option value="mp3">mp3</option>
+                    <option value="wav">wav</option>
+                    <option value="mp4">mp4</option>
+                  </select>
+                </label>
+                <label>
+                  预设
+                  <select id="preset-select"></select>
+                </label>
+              </div>
+              <div class="button-row">
+                <button id="create-task-btn" class="action-btn">创建任务</button>
+                <button id="run-task-btn" class="action-btn accent">开始任务</button>
+                <button id="cancel-task-btn" class="action-btn danger">取消任务</button>
+              </div>
+              <div class="task-feedback" id="task-feedback">任务还未创建。</div>
+            </div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-title">运行时信息</div>
+            <pre class="info-box" id="doctor-output">Loading...</pre>
+          </article>
+
+          <article class="panel">
+            <div class="panel-title">内置预设</div>
+            <div class="preset-list" id="preset-list">Loading...</div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-title">任务事件</div>
+            <div class="event-log" id="event-log">等待任务事件...</div>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="./renderer.js"></script>
+  </body>
+</html>
