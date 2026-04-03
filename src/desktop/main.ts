@@ -1,4 +1,4 @@
-import { access, mkdir, readdir, stat } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import path from "node:path";
 
@@ -7,7 +7,7 @@ import type { OpenDialogOptions } from "electron";
 
 import { createAppContext } from "../app/bootstrap/app-context.js";
 import { AppContext } from "../app/bootstrap/app-context.js";
-import { DoctorSnapshot, DesktopCreateTaskInput } from "./shared/desktop-api.js";
+import { DoctorSnapshot, DesktopCreateTaskInput, InputInspection } from "./shared/desktop-api.js";
 
 let appContext: AppContext | undefined;
 let mainWindow: BrowserWindow | undefined;
@@ -61,9 +61,11 @@ async function createMainWindow(): Promise<void> {
 
 function registerIpc(context: AppContext): void {
   ipcMain.handle("desktop:get-doctor-snapshot", async () => getDoctorSnapshot(context));
+  ipcMain.handle("desktop:get-hero-text", async () => getHeroText());
   ipcMain.handle("desktop:list-presets", async () => context.presetStore.list());
   ipcMain.handle("desktop:pick-files", async () => pickFiles());
   ipcMain.handle("desktop:pick-folder", async () => pickFolder());
+  ipcMain.handle("desktop:inspect-input-sources", async (_event, inputPaths: string[]) => inspectInputSources(inputPaths));
   ipcMain.handle("desktop:create-task", async (_event, input: DesktopCreateTaskInput) => createTask(context, input));
   ipcMain.handle("desktop:list-tasks", async () => context.taskManager.listTasks());
   ipcMain.handle("desktop:run-task", async (_event, taskId: string) => context.taskManager.runTask(taskId));
@@ -98,6 +100,27 @@ async function getDoctorSnapshot(context: AppContext): Promise<DoctorSnapshot> {
     ffprobeVersion: ffprobeReady ? await context.ffprobeService.getVersion().catch(() => "unavailable") : "missing",
     defaultConcurrency: context.config.tasks.defaultConcurrency
   };
+}
+
+async function getHeroText(): Promise<string> {
+  const placeholderPath = path.join(process.cwd(), "app-data", "placeholders.json");
+
+  try {
+    const content = await readFile(placeholderPath, "utf8");
+    const parsed = JSON.parse(content) as { heroLines?: unknown };
+    const lines = Array.isArray(parsed.heroLines)
+      ? parsed.heroLines.filter((line): line is string => typeof line === "string").map((line) => line.trim()).filter(Boolean)
+      : [];
+
+    if (lines.length > 0) {
+      const index = Math.floor(Math.random() * lines.length);
+      return lines[index];
+    }
+  } catch {
+    // Fall through to the default copy when the placeholder resource is missing or invalid.
+  }
+
+  return "现在，开始吧！";
 }
 
 async function pathExists(filePath: string): Promise<boolean> {
@@ -142,6 +165,28 @@ async function createTask(context: AppContext, input: DesktopCreateTaskInput) {
   });
   await context.taskManager.probeTaskFiles(task.id);
   return task;
+}
+
+async function inspectInputSources(inputPaths: string[]): Promise<InputInspection> {
+  const normalizedPaths = await expandInputPaths(inputPaths);
+  const extensions = new Set(
+    normalizedPaths
+      .map((filePath) => path.extname(filePath).replace(".", "").trim().toLowerCase())
+      .filter(Boolean)
+  );
+
+  let label = "未识别";
+  if (extensions.size === 1) {
+    label = [...extensions][0].toUpperCase();
+  } else if (extensions.size > 1) {
+    label = "多格式";
+  }
+
+  return {
+    label,
+    fileCount: normalizedPaths.length,
+    normalizedPaths
+  };
 }
 
 async function createTaskOutputDir(outputRoot: string): Promise<string> {

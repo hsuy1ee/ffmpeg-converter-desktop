@@ -1,37 +1,55 @@
 import type { Preset } from "../../core/presets/preset.types.js";
 import type { Task } from "../../core/tasks/task.types.js";
 import type { TaskEvent } from "../../core/tasks/task-events.js";
-import type { DoctorSnapshot } from "../shared/desktop-api.js";
+import type { DoctorSnapshot, InputInspection } from "../shared/desktop-api.js";
 
 const state: {
   doctor?: DoctorSnapshot;
   presets: Preset[];
   selectedInputPaths: string[];
-  activeTask?: Task;
+  tasks: Task[];
+  activeTaskId?: string;
+  activeFileId?: string;
+  selectionMode: "files" | "folder";
+  inputInspection?: InputInspection;
+  heroText: string;
 } = {
   presets: [],
-  selectedInputPaths: []
+  selectedInputPaths: [],
+  tasks: [],
+  selectionMode: "files",
+  heroText: ""
 };
 
 async function bootstrap(): Promise<void> {
   bindControls();
 
-  const [doctor, presets, tasks] = await Promise.all([
+  const [doctor, presets, tasks, heroText] = await Promise.all([
     window.desktopApi.getDoctorSnapshot(),
     window.desktopApi.listPresets(),
-    window.desktopApi.listTasks()
+    window.desktopApi.listTasks(),
+    window.desktopApi.getHeroText()
   ]);
 
   state.doctor = doctor;
   state.presets = presets;
-  state.activeTask = tasks.at(-1);
+  state.tasks = tasks;
+  state.activeTaskId = tasks.at(-1)?.id;
+  state.heroText = heroText;
 
-  renderDoctor(doctor);
-  renderRuntimeStatus(doctor);
-  renderPresets(presets);
-  renderPresetSelect(presets);
+  renderHeroTitle();
+  renderHeroSummary();
   renderSelectedFiles();
+  renderInputFormat();
+  renderPresetSelect();
+  renderTaskList();
+  renderSidebarSummary();
   renderTaskFeedback();
+  renderTaskProgress();
+  renderFileTable();
+  renderTaskMeta();
+  renderCommandPreview();
+  renderActionState();
 
   window.desktopApi.onTaskEvent((event) => {
     handleTaskEvent(event);
@@ -40,42 +58,78 @@ async function bootstrap(): Promise<void> {
 
 function bindControls(): void {
   queryButton("#pick-files-btn").addEventListener("click", async () => {
+    state.selectionMode = "files";
     state.selectedInputPaths = await window.desktopApi.pickFiles();
+    state.inputInspection = await window.desktopApi.inspectInputSources(state.selectedInputPaths);
     renderSelectedFiles();
+    renderInputFormat();
+    renderPresetSelect();
+    renderActionState();
   });
 
   queryButton("#pick-folder-btn").addEventListener("click", async () => {
     const folder = await window.desktopApi.pickFolder();
     if (!folder) return;
+    state.selectionMode = "folder";
     state.selectedInputPaths = [folder];
-    renderSelectedFiles(true);
+    state.inputInspection = await window.desktopApi.inspectInputSources(state.selectedInputPaths);
+    renderSelectedFiles();
+    renderInputFormat();
+    renderPresetSelect();
+    renderActionState();
+  });
+
+  querySelect("#format-select").addEventListener("change", () => {
+    renderPresetSelect();
   });
 
   queryButton("#create-task-btn").addEventListener("click", async () => {
     const task = await createTaskFromForm();
     if (!task) return;
-    state.activeTask = task;
+    upsertTask(task);
+    state.activeTaskId = task.id;
+    state.activeFileId = task.files[0]?.id;
+    renderHeroSummary();
+    renderTaskList();
+    renderSidebarSummary();
     renderTaskFeedback();
+    renderTaskProgress();
+    renderFileTable();
+    renderTaskMeta();
+    renderCommandPreview();
+    renderActionState();
     pushEvent(`Task created: ${task.id}`);
   });
 
   queryButton("#run-task-btn").addEventListener("click", async () => {
-    if (!state.activeTask) {
+    const activeTask = getActiveTask();
+    if (!activeTask) {
       pushEvent("No active task to run.");
       return;
     }
-    const task = await window.desktopApi.runTask(state.activeTask.id);
-    state.activeTask = task;
+
+    const task = await window.desktopApi.runTask(activeTask.id);
+    upsertTask(task);
+    renderHeroSummary();
+    renderSidebarSummary();
     renderTaskFeedback();
+    renderTaskProgress();
+    renderTaskList();
+    renderFileTable();
+    renderTaskMeta();
+    renderCommandPreview();
+    renderActionState();
   });
 
   queryButton("#cancel-task-btn").addEventListener("click", async () => {
-    if (!state.activeTask) {
+    const activeTask = getActiveTask();
+    if (!activeTask) {
       pushEvent("No active task to cancel.");
       return;
     }
-    await window.desktopApi.cancelTask(state.activeTask.id);
-    pushEvent(`Cancellation requested: ${state.activeTask.id}`);
+
+    await window.desktopApi.cancelTask(activeTask.id);
+    pushEvent(`Cancellation requested: ${activeTask.id}`);
   });
 }
 
@@ -87,7 +141,7 @@ async function createTaskFromForm(): Promise<Task | undefined> {
 
   const outputFormat = querySelect("#format-select").value as "mp3" | "wav" | "mp4";
   const presetId = querySelect("#preset-select").value;
-  const preset = state.presets.find((item) => item.id === presetId);
+  const preset = getFilteredPresets().find((item) => item.id === presetId);
 
   if (!preset) {
     pushEvent("Choose a preset before creating the task.");
@@ -95,7 +149,7 @@ async function createTaskFromForm(): Promise<Task | undefined> {
   }
 
   return window.desktopApi.createTask({
-    name: `desktop-${outputFormat}-${Date.now()}`,
+    name: createTaskDisplayName(outputFormat),
     outputFormat,
     params: preset.params,
     inputPaths: state.selectedInputPaths,
@@ -106,19 +160,37 @@ async function createTaskFromForm(): Promise<Task | undefined> {
 
 function handleTaskEvent(event: TaskEvent): void {
   if (event.type === "task-updated") {
-    if (state.activeTask?.id === event.task.id) {
-      state.activeTask = event.task;
-      renderTaskFeedback();
+    upsertTask(event.task);
+    if (!state.activeTaskId) {
+      state.activeTaskId = event.task.id;
     }
-    pushEvent(`Task ${event.task.id}: ${event.task.status}`);
+    renderHeroSummary();
+    renderSidebarSummary();
+    renderTaskList();
+    if (state.activeTaskId === event.task.id) {
+      renderTaskFeedback();
+      renderTaskProgress();
+      renderTaskMeta();
+      renderActionState();
+    }
+    renderFileTable();
+    renderCommandPreview();
+    pushEvent(`任务 ${event.task.id}: ${localizeStatus(event.task.status)}`);
     return;
   }
 
-  if (state.activeTask?.id === event.taskId) {
-    state.activeTask = updateTaskFile(state.activeTask, event);
-    renderTaskFeedback();
+  const updatedTask = state.tasks.find((task) => task.id === event.taskId);
+  if (updatedTask) {
+    upsertTask(updateTaskFile(updatedTask, event));
   }
-  pushEvent(`File ${event.file.id}: ${event.file.status} ${event.file.progress}%`);
+  if (state.activeTaskId === event.taskId) {
+    renderTaskFeedback();
+    renderTaskProgress();
+    renderFileTable();
+    renderTaskMeta();
+    renderCommandPreview();
+  }
+  pushEvent(`文件 ${event.file.id}: ${localizeStatus(event.file.status)}`);
 }
 
 function updateTaskFile(task: Task, event: Extract<TaskEvent, { type: "file-updated" }>): Task {
@@ -128,75 +200,93 @@ function updateTaskFile(task: Task, event: Extract<TaskEvent, { type: "file-upda
   };
 }
 
-function renderDoctor(doctor: DoctorSnapshot): void {
-  const el = document.querySelector<HTMLPreElement>("#doctor-output");
-  if (!el) return;
-  el.textContent = JSON.stringify(doctor, null, 2);
+function upsertTask(task: Task): void {
+  const index = state.tasks.findIndex((item) => item.id === task.id);
+  if (index === -1) {
+    state.tasks = [task, ...state.tasks];
+    return;
+  }
+  state.tasks = state.tasks.map((item) => (item.id === task.id ? task : item));
 }
 
-function renderRuntimeStatus(doctor: DoctorSnapshot): void {
-  const el = document.querySelector<HTMLDivElement>("#runtime-status");
+function renderHeroTitle(): void {
+  const el = document.querySelector<HTMLHeadingElement>("#hero-title");
+  if (!el) return;
+  el.textContent = state.heroText || "从这里开始，探索无限可能";
+}
+
+function renderHeroSummary(): void {
+  const el = document.querySelector<HTMLDivElement>("#hero-summary");
   if (!el) return;
 
-  const statuses = [
-    { label: "FFmpeg", ready: doctor.ffmpegReady },
-    { label: "FFprobe", ready: doctor.ffprobeReady },
-    { label: "Font", ready: doctor.fontReady }
+  const activeTask = getActiveTask();
+  const lines = [
+    { label: "当前任务", value: activeTask ? activeTask.name : "还没有创建" },
+    { label: "任务数量", value: `${state.tasks.length}` },
+    { label: "当前状态", value: activeTask ? localizeStatus(activeTask.status) : "空闲" }
   ];
 
-  el.innerHTML = statuses
+  el.innerHTML = lines
     .map(
       (item) =>
-        `<div class="status-pill ${item.ready ? "ok" : "bad"}"><span>${item.label}</span><strong>${
-          item.ready ? "Ready" : "Missing"
-        }</strong></div>`
+        `<div class="summary-card"><span>${escapeHtml(item.label)}</span><strong>${escapeHtml(item.value)}</strong></div>`
     )
     .join("");
 }
 
-function renderPresets(presets: Preset[]): void {
-  const el = document.querySelector<HTMLDivElement>("#preset-list");
+function renderSidebarSummary(): void {
+  const el = document.querySelector<HTMLDivElement>("#sidebar-summary");
   if (!el) return;
 
-  el.innerHTML = presets
-    .map(
-      (preset) => `
-        <div class="preset-card">
-          <div class="preset-name">${preset.name}</div>
-          <div class="preset-meta">
-            <span>${preset.scope}</span>
-            <span>${preset.isBuiltIn ? "Built-in" : "Custom"}</span>
-          </div>
-        </div>
-      `
-    )
-    .join("");
+  const total = state.tasks.length;
+  const running = state.tasks.filter((task) => task.status === "running").length;
+  const failed = state.tasks.filter((task) => task.status === "failed").length;
+
+  el.innerHTML = [
+    `<div class="summary-line"><strong>总任务</strong><span>${total}</span></div>`,
+    `<div class="summary-line"><strong>运行中</strong><span>${running}</span></div>`,
+    `<div class="summary-line"><strong>失败</strong><span>${failed}</span></div>`
+  ].join("");
 }
 
-function renderPresetSelect(presets: Preset[]): void {
+function renderPresetSelect(): void {
   const select = querySelect("#preset-select");
-  select.innerHTML = presets.map((preset) => `<option value="${preset.id}">${preset.name}</option>`).join("");
+  const filtered = getFilteredPresets();
+  select.innerHTML = filtered.map((preset) => `<option value="${preset.id}">${preset.name}</option>`).join("");
 }
 
-function renderSelectedFiles(isFolder = false): void {
+function renderSelectedFiles(): void {
   const el = document.querySelector<HTMLDivElement>("#selected-files");
   if (!el) return;
 
   if (state.selectedInputPaths.length === 0) {
-    el.textContent = "还没有选择任何输入文件。";
+    el.textContent = "文件还没来，等你把它们带过来。";
     return;
   }
 
-  el.innerHTML = state.selectedInputPaths
-    .map((filePath) => `<div class="selected-item">${isFolder ? "目录" : "输入"}: ${filePath}</div>`)
-    .join("");
+  const intro =
+    state.selectionMode === "folder"
+      ? `目录已就位，共发现 ${state.inputInspection?.fileCount ?? 0} 个文件。`
+      : `已选 ${state.inputInspection?.fileCount ?? state.selectedInputPaths.length} 个文件，准备开工。`;
+
+  el.innerHTML =
+    `<div class="selected-item">${escapeHtml(intro)}</div>` +
+    state.selectedInputPaths
+      .map((filePath) => `<div class="selected-item">${state.selectionMode === "folder" ? "目录" : "输入"}: ${filePath}</div>`)
+      .join("");
+}
+
+function renderInputFormat(): void {
+  const el = document.querySelector<HTMLDivElement>("#input-format-field");
+  if (!el) return;
+  el.textContent = state.inputInspection?.label ?? "未选择";
 }
 
 function renderTaskFeedback(): void {
   const el = document.querySelector<HTMLDivElement>("#task-feedback");
   if (!el) return;
 
-  const task = state.activeTask;
+  const task = getActiveTask();
   if (!task) {
     el.textContent = "任务还未创建。";
     return;
@@ -204,24 +294,225 @@ function renderTaskFeedback(): void {
 
   const lines = [
     `任务 ID: ${task.id}`,
-    `状态: ${task.status}`,
+    `状态: ${localizeStatus(task.status)}`,
     `输出目录: ${task.outputDir}`,
     `总数: ${task.summary.total} / 完成: ${task.summary.completed} / 失败: ${task.summary.failed} / 跳过: ${task.summary.skipped} / 取消: ${task.summary.cancelled}`
   ];
 
-  const fileLines = task.files
-    .slice(0, 8)
-    .map((file) => `${file.status.padEnd(9, " ")} ${String(file.progress).padStart(3, " ")}% ${file.inputPath}`);
+  el.innerHTML = lines.map((line) => `<div>${escapeHtml(line)}</div>`).join("");
+}
 
-  el.innerHTML = [...lines, ...fileLines].map((line) => `<div>${escapeHtml(line)}</div>`).join("");
+function renderTaskProgress(): void {
+  const fill = document.querySelector<HTMLDivElement>("#task-progress-fill");
+  const label = document.querySelector<HTMLElement>("#task-progress-label");
+  if (!fill || !label) return;
+
+  const task = getActiveTask();
+  const progress = task ? getTaskProgress(task) : 0;
+  fill.style.width = `${progress}%`;
+  label.textContent = `${progress}%`;
+}
+
+function renderTaskList(): void {
+  const el = document.querySelector<HTMLDivElement>("#task-list");
+  if (!el) return;
+
+  if (state.tasks.length === 0) {
+    el.innerHTML = `<div class="panel compact empty-task-list">还没有任务。先选择文件并创建任务。</div>`;
+    return;
+  }
+
+  el.innerHTML = state.tasks
+    .map((task) => {
+      const active = task.id === state.activeTaskId ? " active" : "";
+      return `
+        <button class="task-card${active}" data-task-id="${task.id}">
+          <div class="task-card-top">
+            <span class="task-card-name">${escapeHtml(task.name)}</span>
+            <span class="status-tag ${task.status}">${escapeHtml(localizeStatus(task.status))}</span>
+          </div>
+          <div class="task-card-meta">${escapeHtml(task.outputFormat)} · ${task.summary.total} files</div>
+          <div class="task-card-meta">done ${task.summary.completed} · failed ${task.summary.failed}</div>
+        </button>
+      `;
+    })
+    .join("");
+
+  el.querySelectorAll<HTMLButtonElement>(".task-card").forEach((button) => {
+    button.addEventListener("click", () => {
+      state.activeTaskId = button.dataset.taskId;
+      state.activeFileId = getActiveTask()?.files[0]?.id;
+      renderHeroSummary();
+      renderTaskList();
+      renderSidebarSummary();
+      renderTaskFeedback();
+      renderTaskProgress();
+      renderFileTable();
+      renderTaskMeta();
+      renderCommandPreview();
+      renderActionState();
+    });
+  });
+}
+
+function renderFileTable(): void {
+  const body = document.querySelector<HTMLTableSectionElement>("#file-table-body");
+  if (!body) return;
+
+  const task = getActiveTask();
+  if (!task || task.files.length === 0) {
+    body.innerHTML = `<tr><td colspan="4" class="empty-cell">还没有任务文件。</td></tr>`;
+    return;
+  }
+
+  body.innerHTML = task.files
+    .map((file) => {
+      const active = file.id === state.activeFileId ? " active-row" : "";
+      return `
+        <tr class="file-row${active}" data-file-id="${file.id}">
+          <td>
+            <div class="file-name">${escapeHtml(getFileName(file.inputPath))}</div>
+            <div class="file-sub">${escapeHtml(file.inputPath)}</div>
+          </td>
+          <td><span class="status-tag ${file.status}">${escapeHtml(localizeStatus(file.status))}</span></td>
+          <td><div class="file-sub">${escapeHtml(file.outputPath)}</div></td>
+          <td><div class="error-cell">${escapeHtml(file.error ?? "-")}</div></td>
+        </tr>
+      `;
+    })
+    .join("");
+
+  body.querySelectorAll<HTMLTableRowElement>(".file-row").forEach((row) => {
+    row.addEventListener("click", () => {
+      state.activeFileId = row.dataset.fileId;
+      renderFileTable();
+      renderCommandPreview();
+    });
+  });
+}
+
+function renderTaskMeta(): void {
+  const el = document.querySelector<HTMLDivElement>("#task-meta");
+  if (!el) return;
+
+  const task = getActiveTask();
+  if (!task) {
+    el.textContent = "还没有活动任务。";
+    return;
+  }
+
+  const preset = task.presetId ? state.presets.find((item) => item.id === task.presetId) : undefined;
+
+  el.innerHTML = [
+    `<div><strong>任务名</strong> ${escapeHtml(task.name)}</div>`,
+    `<div><strong>输出格式</strong> ${escapeHtml(task.outputFormat)}</div>`,
+    `<div><strong>并发数</strong> ${task.concurrency}</div>`,
+    `<div><strong>预设</strong> ${escapeHtml(preset?.name ?? task.presetId ?? "manual")}</div>`,
+    `<div><strong>状态</strong> ${escapeHtml(localizeStatus(task.status))}</div>`
+  ].join("");
+
+  const params = document.querySelector<HTMLPreElement>("#params-output");
+  if (params) {
+    params.textContent = formatTaskParams(task);
+  }
+}
+
+function renderCommandPreview(): void {
+  const el = document.querySelector<HTMLPreElement>("#command-preview");
+  if (!el) return;
+
+  const task = getActiveTask();
+  if (!task) {
+    el.textContent = "等待命令预览...";
+    return;
+  }
+
+  const file =
+    task.files.find((item) => item.id === state.activeFileId) ??
+    task.files.find((item) => Boolean(item.commandPreview)) ??
+    task.files[0];
+
+  el.textContent = file?.commandPreview ?? "当前文件还没有命令预览。";
+}
+
+function renderActionState(): void {
+  const hasInput = state.selectedInputPaths.length > 0;
+  const activeTask = getActiveTask();
+  queryButton("#create-task-btn").disabled = !hasInput;
+  queryButton("#run-task-btn").disabled = !activeTask || activeTask.status === "running";
+  queryButton("#cancel-task-btn").disabled = !activeTask || activeTask.status !== "running";
 }
 
 function pushEvent(message: string): void {
-  const el = document.querySelector<HTMLDivElement>("#event-log");
-  if (!el) return;
+  void message;
+}
 
-  const line = `<div class="event-line">${escapeHtml(new Date().toLocaleTimeString())}  ${escapeHtml(message)}</div>`;
-  el.innerHTML = line + el.innerHTML;
+function getActiveTask(): Task | undefined {
+  return state.tasks.find((task) => task.id === state.activeTaskId);
+}
+
+function getFilteredPresets(): Preset[] {
+  const outputFormat = querySelect("#format-select").value as Task["outputFormat"];
+  return state.presets.filter((preset) => preset.targetFormat === outputFormat);
+}
+
+function getTaskProgress(task: Task): number {
+  if (task.files.length === 0) return 0;
+  const total = task.files.reduce((sum, file) => sum + file.progress, 0);
+  return Math.round(total / task.files.length);
+}
+
+function getFileName(filePath: string): string {
+  const normalized = filePath.replaceAll("\\", "/");
+  return normalized.slice(normalized.lastIndexOf("/") + 1);
+}
+
+function formatTaskParams(task: Task): string {
+  if (task.params.kind === "audio") {
+    const audio = task.params.audio;
+    return [
+      `预设类型：音频转换`,
+      `编码器：${audio.codec ?? "未指定"}`,
+      `码率：${audio.bitrateKbps ? `${audio.bitrateKbps} kbps` : "未指定"}`,
+      `采样率：${audio.sampleRateHz ? `${audio.sampleRateHz} Hz` : "未指定"}`,
+      `声道：${audio.channels ?? "未指定"}`
+    ].join("\n");
+  }
+
+  const video = task.params.video;
+  return [
+    `预设类型：视频转换`,
+    `视频编码器：${video.videoCodec ?? "未指定"}`,
+    `分辨率：${video.width && video.height ? `${video.width}x${video.height}` : "未指定"}`,
+    `帧率：${video.frameRate ?? "未指定"}`,
+    `CRF：${video.crf ?? "未指定"}`,
+    `音频编码器：${video.audioCodec ?? "未指定"}`,
+    `音频码率：${video.audioBitrateKbps ? `${video.audioBitrateKbps} kbps` : "未指定"}`
+  ].join("\n");
+}
+
+function localizeStatus(status: string): string {
+  const labels: Record<string, string> = {
+    pending: "待处理",
+    probing: "探测中",
+    ready: "已就绪",
+    running: "转换中",
+    completed: "已完成",
+    failed: "失败",
+    skipped: "已跳过",
+    cancelled: "已取消"
+  };
+
+  return labels[status] ?? status;
+}
+
+function createTaskDisplayName(outputFormat: "mp3" | "wav" | "mp4"): string {
+  const time = new Date().toLocaleTimeString("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  });
+  return `${outputFormat.toUpperCase()} 转换任务 ${time}`;
 }
 
 function queryButton(selector: string): HTMLButtonElement {
@@ -248,8 +539,4 @@ function escapeHtml(value: string): string {
 bootstrap().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : String(error);
   pushEvent(`Renderer bootstrap failed: ${message}`);
-  const el = document.querySelector<HTMLPreElement>("#doctor-output");
-  if (el) {
-    el.textContent = `Renderer bootstrap failed:\n${message}`;
-  }
 });

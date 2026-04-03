@@ -7,8 +7,7 @@
 
 :root {
   color-scheme: dark;
-  --bg: #0d1015;
-  --panel: rgba(23, 28, 37, 0.88);
+  --panel: rgba(23, 28, 37, 0.9);
   --panel-strong: rgba(30, 36, 47, 0.98);
   --text: #eef2f7;
   --muted: #a9b4c6;
@@ -36,6 +35,14 @@ body {
   font-family: "LXGW WenKai", "Segoe UI", sans-serif;
 }
 
+button,
+select,
+input,
+textarea,
+pre {
+  font-family: "LXGW WenKai", "Segoe UI", sans-serif;
+}
+
 body {
   min-height: 100vh;
 }
@@ -44,6 +51,7 @@ body {
   display: grid;
   grid-template-columns: 320px 1fr;
   min-height: 100vh;
+  min-width: 0;
 }
 
 .sidebar {
@@ -51,10 +59,15 @@ body {
   border-right: 1px solid var(--line);
   background: rgba(10, 12, 17, 0.72);
   backdrop-filter: blur(12px);
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  gap: 18px;
 }
 
 .main-content {
   padding: 28px;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .brand-block h1,
@@ -65,8 +78,6 @@ body {
 
 .brand-block p,
 .hero-copy p,
-.todo-list,
-.preset-meta,
 .info-box {
   color: var(--muted);
 }
@@ -78,7 +89,7 @@ body {
   color: var(--accent);
 }
 
-.hero-card,
+.hero-strip,
 .panel {
   background: var(--panel);
   border: 1px solid var(--line);
@@ -86,51 +97,65 @@ body {
   box-shadow: var(--shadow);
 }
 
-.hero-card {
+.hero-strip {
   display: flex;
   justify-content: space-between;
   gap: 24px;
-  padding: 28px;
+  padding: 20px 24px;
   margin-bottom: 24px;
+  align-items: stretch;
 }
 
-.grid {
+.workspace-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.9fr) minmax(300px, 360px);
   gap: 24px;
+  min-width: 0;
+}
+
+.center-column,
+.right-column {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
 }
 
 .panel {
   padding: 22px;
+  min-width: 0;
 }
 
-.panel + .panel,
-.panel + .brand-block,
-.brand-block + .panel {
-  margin-top: 20px;
+.compact {
+  padding: 18px;
 }
 
 .panel-title {
-  margin-bottom: 14px;
   font-size: 14px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent-2);
 }
 
-.todo-list {
-  margin: 0;
-  padding-left: 18px;
-  line-height: 1.8;
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
 }
 
-.status-cluster {
-  min-width: 240px;
+.panel-subtitle {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.hero-summary {
+  min-width: 260px;
   display: grid;
-  gap: 12px;
+  gap: 10px;
 }
 
-.status-pill {
+.summary-card {
   padding: 14px 16px;
   border-radius: 18px;
   background: var(--panel-strong);
@@ -140,29 +165,30 @@ body {
   gap: 12px;
 }
 
-.status-pill.ok strong {
-  color: var(--ok);
+.summary-card,
+.task-card,
+.status-tag,
+.readonly-field {
+  font-family: "LXGW WenKai", "Segoe UI", sans-serif;
 }
 
-.status-pill.bad strong {
-  color: var(--danger);
+.summary-card strong {
+  color: var(--accent);
 }
 
 .info-box {
   margin: 0;
-  min-height: 320px;
+  min-height: 220px;
   padding: 18px;
   border-radius: 18px;
   background: rgba(7, 10, 15, 0.9);
   border: 1px solid var(--line);
   overflow: auto;
-  font-family: Consolas, "Courier New", monospace;
-  font-size: 13px;
-}
-
-.preset-list {
-  display: grid;
-  gap: 12px;
+  font-family: "LXGW WenKai", "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .control-stack {
@@ -202,9 +228,13 @@ body {
   border: 1px solid rgba(255, 124, 134, 0.3);
 }
 
+.action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .selected-files,
-.task-feedback,
-.event-log {
+.task-feedback {
   padding: 14px 16px;
   border-radius: 18px;
   background: rgba(7, 10, 15, 0.9);
@@ -217,27 +247,22 @@ body {
   min-height: 88px;
 }
 
-.event-log {
-  min-height: 320px;
-  max-height: 420px;
-  overflow: auto;
-}
-
-.selected-item,
-.event-line {
+.selected-item {
   padding: 6px 0;
   border-bottom: 1px solid rgba(173, 190, 214, 0.08);
 }
 
-.selected-item:last-child,
-.event-line:last-child {
+.selected-item:last-child {
   border-bottom: 0;
 }
 
 .form-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.form-row-triple {
+  grid-template-columns: 180px minmax(0, 1fr) minmax(0, 1fr);
 }
 
 .form-row label {
@@ -257,23 +282,236 @@ body {
   font: inherit;
 }
 
-.preset-card {
-  padding: 16px;
+.readonly-field {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: rgba(18, 22, 30, 0.98);
+  color: var(--text);
+}
+
+.task-progress-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
   border-radius: 18px;
-  background: rgba(14, 18, 25, 0.92);
+  background: rgba(12, 15, 21, 0.92);
   border: 1px solid var(--line);
 }
 
-.preset-name {
-  font-size: 18px;
-  margin-bottom: 8px;
+.task-progress-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
 }
 
-.preset-meta {
+.task-progress-bar {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.task-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #6af0ff, #b7ff6a);
+}
+
+.task-list {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  overflow: auto;
+  min-width: 0;
+}
+
+.task-card {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(20, 24, 32, 0.92);
+  color: var(--text);
+  padding: 14px;
+  cursor: pointer;
+}
+
+.task-card.active {
+  border-color: rgba(183, 255, 106, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(183, 255, 106, 0.2);
+}
+
+.task-card-top {
   display: flex;
   justify-content: space-between;
   gap: 10px;
+  margin-bottom: 8px;
+  align-items: flex-start;
+}
+
+.task-card-name {
+  font-size: 17px;
+  line-height: 1.35;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.task-card-meta {
+  color: var(--muted);
   font-size: 13px;
+  line-height: 1.6;
+}
+
+.sidebar-summary {
+  display: grid;
+  gap: 18px;
+  margin-top: 28px;
+}
+
+.summary-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  color: var(--muted);
+}
+
+.status-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 82px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  white-space: nowrap;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.status-tag.completed {
+  color: var(--ok);
+}
+
+.status-tag.failed,
+.status-tag.cancelled {
+  color: var(--danger);
+}
+
+.status-tag.running {
+  color: var(--accent);
+}
+
+.status-tag.pending,
+.status-tag.ready,
+.status-tag.probing {
+  color: var(--accent-2);
+}
+
+.file-table-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: rgba(7, 10, 15, 0.9);
+  min-width: 0;
+}
+
+.file-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 720px;
+}
+
+.file-table th,
+.file-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid rgba(173, 190, 214, 0.08);
+  text-align: left;
+  vertical-align: top;
+}
+
+.file-table th {
+  position: sticky;
+  top: 0;
+  background: rgba(14, 18, 25, 0.98);
+  color: var(--accent-2);
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.file-row {
+  cursor: pointer;
+}
+
+.file-row.active-row {
+  background: rgba(106, 240, 255, 0.08);
+}
+
+.file-name {
+  margin-bottom: 6px;
+}
+
+.file-sub,
+.error-cell,
+.empty-cell {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.empty-cell {
+  text-align: center;
+  padding: 36px 18px;
+}
+
+.meta-stack {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.meta-card {
+  padding: 16px;
+  border-radius: 18px;
+  background: rgba(7, 10, 15, 0.9);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  display: grid;
+  gap: 10px;
+}
+
+.info-box.compact {
+  min-height: 180px;
+  max-height: 320px;
+}
+
+.empty-task-list {
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 1100px) {
+  .hero-strip {
+    display: grid;
+  }
+
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 980px) {
@@ -284,11 +522,10 @@ body {
   .sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--line);
+    grid-template-rows: auto auto auto;
   }
 
-  .hero-card,
-  .grid {
+  .form-row-triple {
     grid-template-columns: 1fr;
-    display: grid;
   }
 }

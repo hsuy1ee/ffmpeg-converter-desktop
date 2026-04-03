@@ -4,6 +4,9 @@ const desktopApi = {
   getDoctorSnapshot() {
     return ipcRenderer.invoke("desktop:get-doctor-snapshot");
   },
+  getHeroText() {
+    return ipcRenderer.invoke("desktop:get-hero-text");
+  },
   listPresets() {
     return ipcRenderer.invoke("desktop:list-presets");
   },
@@ -12,6 +15,9 @@ const desktopApi = {
   },
   pickFolder() {
     return ipcRenderer.invoke("desktop:pick-folder");
+  },
+  inspectInputSources(inputPaths) {
+    return ipcRenderer.invoke("desktop:inspect-input-sources", inputPaths);
   },
   createTask(input) {
     return ipcRenderer.invoke("desktop:create-task", input);

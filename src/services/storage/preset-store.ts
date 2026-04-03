@@ -35,8 +35,9 @@ export class PresetStore {
 const builtInPresets: Preset[] = [
   {
     id: "builtin-high-quality-mp3",
-    name: "高质量 MP3",
+    name: "MP3 高质量",
     scope: "audio",
+    targetFormat: "mp3",
     isBuiltIn: true,
     params: {
       kind: "audio",
@@ -49,23 +50,10 @@ const builtInPresets: Preset[] = [
     }
   },
   {
-    id: "builtin-generic-wav",
-    name: "通用 WAV",
+    id: "builtin-medium-quality-mp3",
+    name: "MP3 中质量",
     scope: "audio",
-    isBuiltIn: true,
-    params: {
-      kind: "audio",
-      audio: {
-        codec: "pcm_s16le",
-        sampleRateHz: 44100,
-        channels: 2
-      }
-    }
-  },
-  {
-    id: "builtin-extract-mp3",
-    name: "提取音频为 MP3",
-    scope: "mixed",
+    targetFormat: "mp3",
     isBuiltIn: true,
     params: {
       kind: "audio",
@@ -78,9 +66,101 @@ const builtInPresets: Preset[] = [
     }
   },
   {
-    id: "builtin-h264-mp4",
-    name: "H.264 MP4 通用兼容",
+    id: "builtin-low-quality-mp3",
+    name: "MP3 低质量",
+    scope: "audio",
+    targetFormat: "mp3",
+    isBuiltIn: true,
+    params: {
+      kind: "audio",
+      audio: {
+        codec: "libmp3lame",
+        bitrateKbps: 128,
+        sampleRateHz: 44100,
+        channels: 2
+      }
+    }
+  },
+  {
+    id: "builtin-wav-standard",
+    name: "WAV 标准 44.1kHz",
+    scope: "audio",
+    targetFormat: "wav",
+    isBuiltIn: true,
+    params: {
+      kind: "audio",
+      audio: {
+        codec: "pcm_s16le",
+        sampleRateHz: 44100,
+        channels: 2
+      }
+    }
+  },
+  {
+    id: "builtin-wav-broadcast",
+    name: "WAV 广播 48kHz",
+    scope: "audio",
+    targetFormat: "wav",
+    isBuiltIn: true,
+    params: {
+      kind: "audio",
+      audio: {
+        codec: "pcm_s16le",
+        sampleRateHz: 48000,
+        channels: 2
+      }
+    }
+  },
+  {
+    id: "builtin-wav-hires",
+    name: "WAV 高采样 96kHz",
+    scope: "audio",
+    targetFormat: "wav",
+    isBuiltIn: true,
+    params: {
+      kind: "audio",
+      audio: {
+        codec: "pcm_s16le",
+        sampleRateHz: 96000,
+        channels: 2
+      }
+    }
+  },
+  {
+    id: "builtin-mp4-copy-streams",
+    name: "MP4 复制音视频流（不重新编码）",
     scope: "video",
+    targetFormat: "mp4",
+    isBuiltIn: true,
+    params: {
+      kind: "video",
+      video: {
+        videoCodec: "copy",
+        audioCodec: "copy"
+      }
+    }
+  },
+  {
+    id: "builtin-mp4-h264-high",
+    name: "H.264 MP4 编码（高质量）",
+    scope: "video",
+    targetFormat: "mp4",
+    isBuiltIn: true,
+    params: {
+      kind: "video",
+      video: {
+        videoCodec: "libx264",
+        crf: 18,
+        audioCodec: "aac",
+        audioBitrateKbps: 256
+      }
+    }
+  },
+  {
+    id: "builtin-mp4-h264-medium",
+    name: "H.264 MP4 编码（中质量）",
+    scope: "video",
+    targetFormat: "mp4",
     isBuiltIn: true,
     params: {
       kind: "video",
@@ -93,15 +173,18 @@ const builtInPresets: Preset[] = [
     }
   },
   {
-    id: "builtin-mkv-mp4-remux",
-    name: "MKV 转 MP4 无损封装优先",
+    id: "builtin-mp4-h264-low",
+    name: "H.264 MP4 编码（低质量）",
     scope: "video",
+    targetFormat: "mp4",
     isBuiltIn: true,
     params: {
       kind: "video",
       video: {
-        videoCodec: "copy",
-        audioCodec: "copy"
+        videoCodec: "libx264",
+        crf: 28,
+        audioCodec: "aac",
+        audioBitrateKbps: 128
       }
     }
   }

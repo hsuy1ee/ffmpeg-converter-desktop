@@ -15,6 +15,12 @@ export interface DoctorSnapshot {
   defaultConcurrency: number;
 }
 
+export interface InputInspection {
+  label: string;
+  fileCount: number;
+  normalizedPaths: string[];
+}
+
 export interface DesktopCreateTaskInput
   extends Omit<CreateTaskInput, "outputDir"> {
   outputDir?: string;
@@ -22,9 +28,11 @@ export interface DesktopCreateTaskInput
 
 export interface DesktopApi {
   getDoctorSnapshot(): Promise<DoctorSnapshot>;
+  getHeroText(): Promise<string>;
   listPresets(): Promise<Preset[]>;
   pickFiles(): Promise<string[]>;
   pickFolder(): Promise<string | null>;
+  inspectInputSources(inputPaths: string[]): Promise<InputInspection>;
   createTask(input: DesktopCreateTaskInput): Promise<Task>;
   listTasks(): Promise<Task[]>;
   runTask(taskId: string): Promise<Task>;
