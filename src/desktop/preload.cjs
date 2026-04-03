@@ -1,38 +1,35 @@
-import { contextBridge, ipcRenderer } from "electron";
+const { contextBridge, ipcRenderer } = require("electron");
 
-import { DesktopApi } from "./shared/desktop-api.js";
-import { TaskEvent } from "../core/tasks/task-events.js";
-
-const desktopApi: DesktopApi = {
-  async getDoctorSnapshot() {
+const desktopApi = {
+  getDoctorSnapshot() {
     return ipcRenderer.invoke("desktop:get-doctor-snapshot");
   },
-  async listPresets() {
+  listPresets() {
     return ipcRenderer.invoke("desktop:list-presets");
   },
-  async pickFiles() {
+  pickFiles() {
     return ipcRenderer.invoke("desktop:pick-files");
   },
-  async pickFolder() {
+  pickFolder() {
     return ipcRenderer.invoke("desktop:pick-folder");
   },
-  async createTask(input) {
+  createTask(input) {
     return ipcRenderer.invoke("desktop:create-task", input);
   },
-  async listTasks() {
+  listTasks() {
     return ipcRenderer.invoke("desktop:list-tasks");
   },
-  async runTask(taskId) {
+  runTask(taskId) {
     return ipcRenderer.invoke("desktop:run-task", taskId);
   },
-  async cancelTask(taskId) {
-    await ipcRenderer.invoke("desktop:cancel-task", taskId);
+  cancelTask(taskId) {
+    return ipcRenderer.invoke("desktop:cancel-task", taskId);
   },
-  async retryFailedFiles(taskId) {
+  retryFailedFiles(taskId) {
     return ipcRenderer.invoke("desktop:retry-failed-files", taskId);
   },
   onTaskEvent(listener) {
-    const wrapped = (_event: Electron.IpcRendererEvent, payload: TaskEvent) => {
+    const wrapped = (_event, payload) => {
       listener(payload);
     };
     ipcRenderer.on("desktop:task-event", wrapped);

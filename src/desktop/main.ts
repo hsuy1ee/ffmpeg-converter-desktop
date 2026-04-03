@@ -39,7 +39,7 @@ main().catch((error: unknown) => {
 });
 
 async function createMainWindow(): Promise<void> {
-  const preloadPath = path.join(process.cwd(), "dist", "desktop", "preload.js");
+  const preloadPath = path.join(process.cwd(), "src", "desktop", "preload.cjs");
   const htmlPath = path.join(process.cwd(), "src", "desktop", "renderer", "index.html");
 
   mainWindow = new BrowserWindow({
