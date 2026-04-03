@@ -2,12 +2,15 @@
   "name": "ffmpeg-converter-app",
   "version": "0.1.0",
   "private": true,
+  "main": "dist/desktop/main.js",
+  "productName": "FFmpeg Converter Desktop",
   "description": "Windows local FFmpeg format converter logic layer scaffold.",
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "dev": "tsx src/index.ts",
     "dev:desktop": "npm run build && electron dist/desktop/main.js",
+    "pack:win": "npm run build && electron-builder --win nsis --publish never",
     "start:desktop": "electron dist/desktop/main.js",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit -p tsconfig.json"
@@ -18,7 +21,51 @@
   "devDependencies": {
     "@types/node": "^24.3.0",
     "electron": "^37.2.6",
+    "electron-builder": "^25.1.8",
     "tsx": "^4.20.3",
     "typescript": "^5.9.2"
+  },
+  "build": {
+    "appId": "com.xsy.ffmpeg-converter",
+    "productName": "FFmpeg Converter Desktop",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "src/desktop/**/*",
+      "font/**/*",
+      "app-data/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "ffmpeg",
+        "to": "ffmpeg",
+        "filter": [
+          "ffmpeg.exe",
+          "ffprobe.exe"
+        ]
+      }
+    ],
+    "asar": true,
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "FFmpeg-Converter-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
   }
 }

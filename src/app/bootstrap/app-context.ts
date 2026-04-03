@@ -18,8 +18,11 @@ export interface AppContext {
   taskManager: TaskManager;
 }
 
-export async function createAppContext(rootDir: string): Promise<AppContext> {
-  const runtimePaths = createRuntimePaths(rootDir);
+export async function createAppContext(runtimePathsOrRootDir: string | RuntimePaths): Promise<AppContext> {
+  const runtimePaths =
+    typeof runtimePathsOrRootDir === "string"
+      ? createRuntimePaths({ rootDir: runtimePathsOrRootDir })
+      : runtimePathsOrRootDir;
   await ensureRuntimeDirs(runtimePaths);
 
   const config = createAppConfig(runtimePaths);

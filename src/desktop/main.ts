@@ -8,6 +8,7 @@ import type { OpenDialogOptions } from "electron";
 import { createAppContext } from "../app/bootstrap/app-context.js";
 import { AppContext } from "../app/bootstrap/app-context.js";
 import { SettingsStore } from "../services/storage/settings-store.js";
+import { RuntimePaths, createRuntimePaths } from "../services/storage/runtime-paths.js";
 import { DoctorSnapshot, DesktopCreateTaskInput, InputInspection, ThemeMode, ThemeState } from "./shared/desktop-api.js";
 
 let appContext: AppContext | undefined;
@@ -17,7 +18,8 @@ let currentThemeMode: ThemeMode = "system";
 
 async function main(): Promise<void> {
   await app.whenReady();
-  appContext = await createAppContext(process.cwd());
+  const runtimePaths = resolveRuntimePaths();
+  appContext = await createAppContext(runtimePaths);
   settingsStore = new SettingsStore(appContext.runtimePaths.settingsFile);
   const settings = await settingsStore.read();
   currentThemeMode = settings.themeMode;
@@ -52,8 +54,9 @@ main().catch((error: unknown) => {
 });
 
 async function createMainWindow(): Promise<void> {
-  const preloadPath = path.join(process.cwd(), "src", "desktop", "preload.cjs");
-  const htmlPath = path.join(process.cwd(), "src", "desktop", "renderer", "index.html");
+  const appRoot = app.getAppPath();
+  const preloadPath = path.join(appRoot, "src", "desktop", "preload.cjs");
+  const htmlPath = path.join(appRoot, "src", "desktop", "renderer", "index.html");
 
   mainWindow = new BrowserWindow({
     width: 1400,
@@ -74,7 +77,7 @@ async function createMainWindow(): Promise<void> {
 
 function registerIpc(context: AppContext): void {
   ipcMain.handle("desktop:get-doctor-snapshot", async () => getDoctorSnapshot(context));
-  ipcMain.handle("desktop:get-hero-text", async () => getHeroText());
+  ipcMain.handle("desktop:get-hero-text", async () => getHeroText(context.runtimePaths));
   ipcMain.handle("desktop:get-theme-state", async () => getThemeState());
   ipcMain.handle("desktop:set-theme-mode", async (_event, themeMode: ThemeMode) => setThemeMode(themeMode));
   ipcMain.handle("desktop:list-presets", async () => context.presetStore.list());
@@ -148,11 +151,9 @@ async function getDoctorSnapshot(context: AppContext): Promise<DoctorSnapshot> {
   };
 }
 
-async function getHeroText(): Promise<string> {
-  const placeholderPath = path.join(process.cwd(), "app-data", "placeholders.json");
-
+async function getHeroText(runtimePaths: RuntimePaths): Promise<string> {
   try {
-    const content = await readFile(placeholderPath, "utf8");
+    const content = await readFile(runtimePaths.placeholdersFile, "utf8");
     const parsed = JSON.parse(content) as { heroLines?: unknown };
     const lines = Array.isArray(parsed.heroLines)
       ? parsed.heroLines.filter((line): line is string => typeof line === "string").map((line) => line.trim()).filter(Boolean)
@@ -167,6 +168,25 @@ async function getHeroText(): Promise<string> {
   }
 
   return "现在，开始吧！";
+}
+
+function resolveRuntimePaths(): RuntimePaths {
+  if (!app.isPackaged) {
+    return createRuntimePaths({ rootDir: process.cwd() });
+  }
+
+  const assetRoot = app.getAppPath();
+  const binaryRoot = process.resourcesPath;
+  const dataDir = path.join(app.getPath("userData"), ".runtime");
+  const outputDir = path.join(app.getPath("userData"), "output");
+
+  return createRuntimePaths({
+    rootDir: assetRoot,
+    assetRoot,
+    binaryRoot,
+    dataDir,
+    outputDir
+  });
 }
 
 async function pathExists(filePath: string): Promise<boolean> {
