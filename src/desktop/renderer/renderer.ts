@@ -1,10 +1,11 @@
 import type { Preset } from "../../core/presets/preset.types.js";
 import type { Task } from "../../core/tasks/task.types.js";
 import type { TaskEvent } from "../../core/tasks/task-events.js";
-import type { DoctorSnapshot, InputInspection } from "../shared/desktop-api.js";
+import type { DoctorSnapshot, InputInspection, ThemeMode, ThemeState } from "../shared/desktop-api.js";
 
 const state: {
   doctor?: DoctorSnapshot;
+  theme?: ThemeState;
   presets: Preset[];
   selectedInputPaths: string[];
   tasks: Task[];
@@ -24,20 +25,24 @@ const state: {
 async function bootstrap(): Promise<void> {
   bindControls();
 
-  const [doctor, presets, tasks, heroText] = await Promise.all([
+  const [doctor, presets, tasks, heroText, theme] = await Promise.all([
     window.desktopApi.getDoctorSnapshot(),
     window.desktopApi.listPresets(),
     window.desktopApi.listTasks(),
-    window.desktopApi.getHeroText()
+    window.desktopApi.getHeroText(),
+    window.desktopApi.getThemeState()
   ]);
 
   state.doctor = doctor;
+  state.theme = theme;
   state.presets = presets;
   state.tasks = tasks;
   state.activeTaskId = tasks.at(-1)?.id;
   state.heroText = heroText;
 
+  applyTheme();
   renderHeroTitle();
+  renderThemePicker();
   renderHeroSummary();
   renderSelectedFiles();
   renderInputFormat();
@@ -54,9 +59,35 @@ async function bootstrap(): Promise<void> {
   window.desktopApi.onTaskEvent((event) => {
     handleTaskEvent(event);
   });
+
+  window.desktopApi.onThemeStateChanged((themeState) => {
+    state.theme = themeState;
+    applyTheme();
+    renderThemePicker();
+  });
 }
 
 function bindControls(): void {
+  queryButton("#theme-toggle-btn").addEventListener("click", (event) => {
+    event.stopPropagation();
+    toggleThemeMenu();
+  });
+
+  document.querySelectorAll<HTMLButtonElement>(".theme-option").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const themeMode = button.dataset.themeMode as ThemeMode | undefined;
+      if (!themeMode) return;
+      state.theme = await window.desktopApi.setThemeMode(themeMode);
+      applyTheme();
+      renderThemePicker();
+      closeThemeMenu();
+    });
+  });
+
+  document.addEventListener("click", () => {
+    closeThemeMenu();
+  });
+
   queryButton("#pick-files-btn").addEventListener("click", async () => {
     state.selectionMode = "files";
     state.selectedInputPaths = await window.desktopApi.pickFiles();
@@ -131,6 +162,39 @@ function bindControls(): void {
     await window.desktopApi.cancelTask(activeTask.id);
     pushEvent(`Cancellation requested: ${activeTask.id}`);
   });
+}
+
+function applyTheme(): void {
+  const resolvedTheme = state.theme?.resolvedTheme ?? "dark";
+  document.documentElement.dataset.theme = resolvedTheme;
+}
+
+function renderThemePicker(): void {
+  const toggle = queryButton("#theme-toggle-btn");
+  const current = state.theme ?? { themeMode: "system", resolvedTheme: "dark" };
+  const modeLabel = localizeThemeMode(current.themeMode);
+  const resolvedLabel = current.resolvedTheme === "dark" ? "暗色" : "亮色";
+  toggle.textContent = `主题：${modeLabel}${current.themeMode === "system" ? `（当前${resolvedLabel}）` : ""}`;
+
+  document.querySelectorAll<HTMLButtonElement>(".theme-option").forEach((button) => {
+    const selected = button.dataset.themeMode === current.themeMode;
+    button.classList.toggle("selected", selected);
+  });
+}
+
+function toggleThemeMenu(): void {
+  const menu = queryElement("#theme-menu");
+  const toggle = queryButton("#theme-toggle-btn");
+  const opening = menu.classList.contains("hidden");
+  menu.classList.toggle("hidden", !opening);
+  toggle.setAttribute("aria-expanded", String(opening));
+}
+
+function closeThemeMenu(): void {
+  const menu = queryElement("#theme-menu");
+  const toggle = queryButton("#theme-toggle-btn");
+  menu.classList.add("hidden");
+  toggle.setAttribute("aria-expanded", "false");
 }
 
 async function createTaskFromForm(): Promise<Task | undefined> {
@@ -506,6 +570,16 @@ function localizeStatus(status: string): string {
   return labels[status] ?? status;
 }
 
+function localizeThemeMode(themeMode: ThemeMode): string {
+  const labels: Record<ThemeMode, string> = {
+    system: "跟随系统",
+    light: "亮色",
+    dark: "暗色"
+  };
+
+  return labels[themeMode];
+}
+
 function createTaskDisplayName(outputFormat: "mp3" | "wav" | "mp4"): string {
   const time = new Date().toLocaleTimeString("zh-CN", {
     hour: "2-digit",
@@ -524,6 +598,12 @@ function queryButton(selector: string): HTMLButtonElement {
 function querySelect(selector: string): HTMLSelectElement {
   const el = document.querySelector<HTMLSelectElement>(selector);
   if (!el) throw new Error(`Missing select: ${selector}`);
+  return el;
+}
+
+function queryElement(selector: string): HTMLElement {
+  const el = document.querySelector<HTMLElement>(selector);
+  if (!el) throw new Error(`Missing element: ${selector}`);
   return el;
 }
 

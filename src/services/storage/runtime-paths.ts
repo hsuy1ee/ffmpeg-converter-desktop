@@ -9,6 +9,7 @@ export interface RuntimePaths {
   logsDir: string;
   outputDir: string;
   presetsDir: string;
+  settingsFile: string;
 }
 
 export function createRuntimePaths(rootDir: string): RuntimePaths {
@@ -21,6 +22,7 @@ export function createRuntimePaths(rootDir: string): RuntimePaths {
     dataDir,
     logsDir: path.join(dataDir, "logs"),
     outputDir: path.join(rootDir, "output"),
-    presetsDir: path.join(dataDir, "presets")
+    presetsDir: path.join(dataDir, "presets"),
+    settingsFile: path.join(dataDir, "settings.json")
   };
 }

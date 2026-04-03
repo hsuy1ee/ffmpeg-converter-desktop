@@ -21,6 +21,14 @@ export interface InputInspection {
   normalizedPaths: string[];
 }
 
+export type ThemeMode = "system" | "light" | "dark";
+export type ResolvedTheme = "light" | "dark";
+
+export interface ThemeState {
+  themeMode: ThemeMode;
+  resolvedTheme: ResolvedTheme;
+}
+
 export interface DesktopCreateTaskInput
   extends Omit<CreateTaskInput, "outputDir"> {
   outputDir?: string;
@@ -29,6 +37,8 @@ export interface DesktopCreateTaskInput
 export interface DesktopApi {
   getDoctorSnapshot(): Promise<DoctorSnapshot>;
   getHeroText(): Promise<string>;
+  getThemeState(): Promise<ThemeState>;
+  setThemeMode(themeMode: ThemeMode): Promise<ThemeState>;
   listPresets(): Promise<Preset[]>;
   pickFiles(): Promise<string[]>;
   pickFolder(): Promise<string | null>;
@@ -39,6 +49,7 @@ export interface DesktopApi {
   cancelTask(taskId: string): Promise<void>;
   retryFailedFiles(taskId: string): Promise<Task>;
   onTaskEvent(listener: (event: TaskEvent) => void): () => void;
+  onThemeStateChanged(listener: (themeState: ThemeState) => void): () => void;
 }
 
 declare global {

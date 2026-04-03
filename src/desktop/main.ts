@@ -2,22 +2,35 @@ import { access, mkdir, readdir, readFile, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import path from "node:path";
 
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
 import type { OpenDialogOptions } from "electron";
 
 import { createAppContext } from "../app/bootstrap/app-context.js";
 import { AppContext } from "../app/bootstrap/app-context.js";
-import { DoctorSnapshot, DesktopCreateTaskInput, InputInspection } from "./shared/desktop-api.js";
+import { SettingsStore } from "../services/storage/settings-store.js";
+import { DoctorSnapshot, DesktopCreateTaskInput, InputInspection, ThemeMode, ThemeState } from "./shared/desktop-api.js";
 
 let appContext: AppContext | undefined;
 let mainWindow: BrowserWindow | undefined;
+let settingsStore: SettingsStore | undefined;
+let currentThemeMode: ThemeMode = "system";
 
 async function main(): Promise<void> {
   await app.whenReady();
   appContext = await createAppContext(process.cwd());
+  settingsStore = new SettingsStore(appContext.runtimePaths.settingsFile);
+  const settings = await settingsStore.read();
+  currentThemeMode = settings.themeMode;
+  applyThemeMode(currentThemeMode);
 
   registerIpc(appContext);
   await createMainWindow();
+
+  nativeTheme.on("updated", () => {
+    if (currentThemeMode === "system") {
+      emitThemeState();
+    }
+  });
 
   app.on("activate", async () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -62,6 +75,8 @@ async function createMainWindow(): Promise<void> {
 function registerIpc(context: AppContext): void {
   ipcMain.handle("desktop:get-doctor-snapshot", async () => getDoctorSnapshot(context));
   ipcMain.handle("desktop:get-hero-text", async () => getHeroText());
+  ipcMain.handle("desktop:get-theme-state", async () => getThemeState());
+  ipcMain.handle("desktop:set-theme-mode", async (_event, themeMode: ThemeMode) => setThemeMode(themeMode));
   ipcMain.handle("desktop:list-presets", async () => context.presetStore.list());
   ipcMain.handle("desktop:pick-files", async () => pickFiles());
   ipcMain.handle("desktop:pick-folder", async () => pickFolder());
@@ -79,6 +94,37 @@ function registerIpc(context: AppContext): void {
   context.taskManager.events.subscribe((payload) => {
     mainWindow?.webContents.send("desktop:task-event", payload);
   });
+}
+
+function getThemeState(): ThemeState {
+  return {
+    themeMode: currentThemeMode,
+    resolvedTheme: nativeTheme.shouldUseDarkColors ? "dark" : "light"
+  };
+}
+
+async function setThemeMode(themeMode: ThemeMode): Promise<ThemeState> {
+  currentThemeMode = normalizeThemeMode(themeMode);
+  applyThemeMode(currentThemeMode);
+  await settingsStore?.write({ themeMode: currentThemeMode });
+  emitThemeState();
+  return getThemeState();
+}
+
+function applyThemeMode(themeMode: ThemeMode): void {
+  nativeTheme.themeSource = themeMode;
+}
+
+function emitThemeState(): void {
+  mainWindow?.webContents.send("desktop:theme-state-changed", getThemeState());
+}
+
+function normalizeThemeMode(themeMode: ThemeMode): ThemeMode {
+  if (themeMode === "light" || themeMode === "dark" || themeMode === "system") {
+    return themeMode;
+  }
+
+  return "system";
 }
 
 async function getDoctorSnapshot(context: AppContext): Promise<DoctorSnapshot> {

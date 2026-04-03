@@ -7,6 +7,12 @@ const desktopApi = {
   getHeroText() {
     return ipcRenderer.invoke("desktop:get-hero-text");
   },
+  getThemeState() {
+    return ipcRenderer.invoke("desktop:get-theme-state");
+  },
+  setThemeMode(themeMode) {
+    return ipcRenderer.invoke("desktop:set-theme-mode", themeMode);
+  },
   listPresets() {
     return ipcRenderer.invoke("desktop:list-presets");
   },
@@ -41,6 +47,15 @@ const desktopApi = {
     ipcRenderer.on("desktop:task-event", wrapped);
     return () => {
       ipcRenderer.removeListener("desktop:task-event", wrapped);
+    };
+  },
+  onThemeStateChanged(listener) {
+    const wrapped = (_event, payload) => {
+      listener(payload);
+    };
+    ipcRenderer.on("desktop:theme-state-changed", wrapped);
+    return () => {
+      ipcRenderer.removeListener("desktop:theme-state-changed", wrapped);
     };
   }
 };
