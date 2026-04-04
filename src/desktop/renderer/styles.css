@@ -403,6 +403,12 @@ body {
   color: var(--text);
 }
 
+.readonly-field-wrap {
+  align-items: flex-start;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .task-progress-card {
   display: grid;
   gap: 10px;

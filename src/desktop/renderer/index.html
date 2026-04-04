@@ -8,6 +8,7 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>FFmpeg Converter Desktop</title>
+    <script src="./startup-theme.js"></script>
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -64,6 +65,16 @@
                 </div>
 
                 <div class="selected-files" id="selected-files">文件还没来，等你把它们带过来。</div>
+
+                <div class="form-row">
+                  <label>
+                    输出目录
+                    <div class="readonly-field readonly-field-wrap" id="output-dir-field">加载中...</div>
+                  </label>
+                  <div class="button-row">
+                    <button id="pick-output-dir-btn" class="action-btn secondary">选择输出目录</button>
+                  </div>
+                </div>
 
                 <div class="form-row form-row-triple">
                   <label>
@@ -162,6 +173,6 @@
       </main>
     </div>
 
-    <script type="module" src="../../../dist/desktop/renderer/renderer.js"></script>
+    <script type="module" src="./renderer.js"></script>
   </body>
 </html>

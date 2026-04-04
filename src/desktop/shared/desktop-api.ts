@@ -29,6 +29,15 @@ export interface ThemeState {
   resolvedTheme: ResolvedTheme;
 }
 
+export interface OutputDirectoryState {
+  outputRootDir: string;
+}
+
+export interface DesktopBootstrap {
+  initialTheme: ThemeState;
+  initialOutputDirectory: OutputDirectoryState;
+}
+
 export interface DesktopCreateTaskInput
   extends Omit<CreateTaskInput, "outputDir"> {
   outputDir?: string;
@@ -39,6 +48,8 @@ export interface DesktopApi {
   getHeroText(): Promise<string>;
   getThemeState(): Promise<ThemeState>;
   setThemeMode(themeMode: ThemeMode): Promise<ThemeState>;
+  getOutputDirectoryState(): Promise<OutputDirectoryState>;
+  chooseOutputDirectory(): Promise<OutputDirectoryState | null>;
   listPresets(): Promise<Preset[]>;
   pickFiles(): Promise<string[]>;
   pickFolder(): Promise<string | null>;
@@ -55,5 +66,6 @@ export interface DesktopApi {
 declare global {
   interface Window {
     desktopApi: DesktopApi;
+    desktopBootstrap: DesktopBootstrap;
   }
 }

@@ -6,10 +6,12 @@ export type ResolvedTheme = "light" | "dark";
 
 export interface AppSettings {
   themeMode: ThemeMode;
+  outputRootDir?: string;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  themeMode: "system"
+  themeMode: "system",
+  outputRootDir: undefined
 };
 
 export class SettingsStore {
@@ -20,7 +22,8 @@ export class SettingsStore {
       const content = await readFile(this.settingsFile, "utf8");
       const parsed = JSON.parse(content) as Partial<AppSettings>;
       return {
-        themeMode: normalizeThemeMode(parsed.themeMode)
+        themeMode: normalizeThemeMode(parsed.themeMode),
+        outputRootDir: normalizeOutputRootDir(parsed.outputRootDir)
       };
     } catch {
       return { ...DEFAULT_SETTINGS };
@@ -39,4 +42,13 @@ function normalizeThemeMode(input: unknown): ThemeMode {
   }
 
   return DEFAULT_SETTINGS.themeMode;
+}
+
+function normalizeOutputRootDir(input: unknown): string | undefined {
+  if (typeof input !== "string") {
+    return DEFAULT_SETTINGS.outputRootDir;
+  }
+
+  const normalized = input.trim();
+  return normalized ? normalized : DEFAULT_SETTINGS.outputRootDir;
 }

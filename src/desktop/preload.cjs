@@ -1,5 +1,9 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+const desktopBootstrap = {
+  ...ipcRenderer.sendSync("desktop:get-bootstrap-state")
+};
+
 const desktopApi = {
   getDoctorSnapshot() {
     return ipcRenderer.invoke("desktop:get-doctor-snapshot");
@@ -12,6 +16,12 @@ const desktopApi = {
   },
   setThemeMode(themeMode) {
     return ipcRenderer.invoke("desktop:set-theme-mode", themeMode);
+  },
+  getOutputDirectoryState() {
+    return ipcRenderer.invoke("desktop:get-output-directory-state");
+  },
+  chooseOutputDirectory() {
+    return ipcRenderer.invoke("desktop:choose-output-directory");
   },
   listPresets() {
     return ipcRenderer.invoke("desktop:list-presets");
@@ -60,4 +70,5 @@ const desktopApi = {
   }
 };
 
+contextBridge.exposeInMainWorld("desktopBootstrap", desktopBootstrap);
 contextBridge.exposeInMainWorld("desktopApi", desktopApi);

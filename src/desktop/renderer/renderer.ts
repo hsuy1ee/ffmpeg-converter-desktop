@@ -1,11 +1,15 @@
 import type { Preset } from "../../core/presets/preset.types.js";
 import type { Task } from "../../core/tasks/task.types.js";
 import type { TaskEvent } from "../../core/tasks/task-events.js";
-import type { DoctorSnapshot, InputInspection, ThemeMode, ThemeState } from "../shared/desktop-api.js";
+import type { DoctorSnapshot, InputInspection, OutputDirectoryState, ThemeMode, ThemeState } from "../shared/desktop-api.js";
+
+const initialTheme = window.desktopBootstrap?.initialTheme;
+const initialOutputDirectory = window.desktopBootstrap?.initialOutputDirectory;
 
 const state: {
   doctor?: DoctorSnapshot;
   theme?: ThemeState;
+  outputDirectory?: OutputDirectoryState;
   presets: Preset[];
   selectedInputPaths: string[];
   tasks: Task[];
@@ -15,6 +19,8 @@ const state: {
   inputInspection?: InputInspection;
   heroText: string;
 } = {
+  theme: initialTheme,
+  outputDirectory: initialOutputDirectory,
   presets: [],
   selectedInputPaths: [],
   tasks: [],
@@ -25,16 +31,19 @@ const state: {
 async function bootstrap(): Promise<void> {
   bindControls();
 
+  applyTheme();
+
   const [doctor, presets, tasks, heroText, theme] = await Promise.all([
     window.desktopApi.getDoctorSnapshot(),
     window.desktopApi.listPresets(),
     window.desktopApi.listTasks(),
     window.desktopApi.getHeroText(),
-    window.desktopApi.getThemeState()
+    initialTheme ? Promise.resolve(initialTheme) : window.desktopApi.getThemeState()
   ]);
 
   state.doctor = doctor;
   state.theme = theme;
+  state.outputDirectory = initialOutputDirectory ?? (await window.desktopApi.getOutputDirectoryState());
   state.presets = presets;
   state.tasks = tasks;
   state.activeTaskId = tasks.at(-1)?.id;
@@ -45,6 +54,7 @@ async function bootstrap(): Promise<void> {
   renderThemePicker();
   renderHeroSummary();
   renderSelectedFiles();
+  renderOutputDirectory();
   renderInputFormat();
   renderPresetSelect();
   renderTaskList();
@@ -110,6 +120,13 @@ function bindControls(): void {
     renderActionState();
   });
 
+  queryButton("#pick-output-dir-btn").addEventListener("click", async () => {
+    const outputDirectory = await window.desktopApi.chooseOutputDirectory();
+    if (!outputDirectory) return;
+    state.outputDirectory = outputDirectory;
+    renderOutputDirectory();
+  });
+
   querySelect("#format-select").addEventListener("change", () => {
     renderPresetSelect();
   });
@@ -165,13 +182,15 @@ function bindControls(): void {
 }
 
 function applyTheme(): void {
-  const resolvedTheme = state.theme?.resolvedTheme ?? "dark";
-  document.documentElement.dataset.theme = resolvedTheme;
+  const resolvedTheme = state.theme?.resolvedTheme;
+  if (resolvedTheme) {
+    document.documentElement.dataset.theme = resolvedTheme;
+  }
 }
 
 function renderThemePicker(): void {
   const toggle = queryButton("#theme-toggle-btn");
-  const current = state.theme ?? { themeMode: "system", resolvedTheme: "dark" };
+  const current = state.theme ?? initialTheme ?? { themeMode: "system", resolvedTheme: "light" };
   const modeLabel = localizeThemeMode(current.themeMode);
   const resolvedLabel = current.resolvedTheme === "dark" ? "暗色" : "亮色";
   toggle.textContent = `主题：${modeLabel}${current.themeMode === "system" ? `（当前${resolvedLabel}）` : ""}`;
@@ -338,6 +357,12 @@ function renderSelectedFiles(): void {
     state.selectedInputPaths
       .map((filePath) => `<div class="selected-item">${state.selectionMode === "folder" ? "目录" : "输入"}: ${filePath}</div>`)
       .join("");
+}
+
+function renderOutputDirectory(): void {
+  const el = document.querySelector<HTMLDivElement>("#output-dir-field");
+  if (!el) return;
+  el.textContent = state.outputDirectory?.outputRootDir ?? "未设置";
 }
 
 function renderInputFormat(): void {

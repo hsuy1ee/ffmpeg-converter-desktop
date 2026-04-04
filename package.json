@@ -1,13 +1,13 @@
 {
   "name": "ffmpeg-converter-app",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "main": "dist/desktop/main.js",
   "productName": "FFmpeg Converter Desktop",
   "description": "Windows local FFmpeg format converter logic layer scaffold.",
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-desktop-assets.mjs",
     "dev": "tsx src/index.ts",
     "dev:desktop": "npm run build && electron dist/desktop/main.js",
     "pack:win": "npm run build && electron-builder --win nsis --publish never",
@@ -33,7 +33,6 @@
     },
     "files": [
       "dist/**/*",
-      "src/desktop/**/*",
       "font/**/*",
       "app-data/**/*",
       "package.json"

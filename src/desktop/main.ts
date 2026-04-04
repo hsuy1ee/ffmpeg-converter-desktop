@@ -1,20 +1,35 @@
 import { access, mkdir, readdir, readFile, stat } from "node:fs/promises";
 import { constants } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme } from "electron";
 import type { OpenDialogOptions } from "electron";
 
 import { createAppContext } from "../app/bootstrap/app-context.js";
 import { AppContext } from "../app/bootstrap/app-context.js";
-import { SettingsStore } from "../services/storage/settings-store.js";
+import { AppSettings, SettingsStore } from "../services/storage/settings-store.js";
 import { RuntimePaths, createRuntimePaths } from "../services/storage/runtime-paths.js";
-import { DoctorSnapshot, DesktopCreateTaskInput, InputInspection, ThemeMode, ThemeState } from "./shared/desktop-api.js";
+import {
+  DesktopBootstrap,
+  DoctorSnapshot,
+  DesktopCreateTaskInput,
+  InputInspection,
+  OutputDirectoryState,
+  ThemeMode,
+  ThemeState
+} from "./shared/desktop-api.js";
 
 let appContext: AppContext | undefined;
 let mainWindow: BrowserWindow | undefined;
 let settingsStore: SettingsStore | undefined;
-let currentThemeMode: ThemeMode = "system";
+let currentSettings: AppSettings = { themeMode: "system" };
+
+const WINDOW_BACKGROUND: Record<ThemeState["resolvedTheme"], string> = {
+  light: "#f4f7fb",
+  dark: "#0f1115"
+};
+const desktopRoot = path.dirname(fileURLToPath(import.meta.url));
 
 async function main(): Promise<void> {
   await app.whenReady();
@@ -22,14 +37,14 @@ async function main(): Promise<void> {
   appContext = await createAppContext(runtimePaths);
   settingsStore = new SettingsStore(appContext.runtimePaths.settingsFile);
   const settings = await settingsStore.read();
-  currentThemeMode = settings.themeMode;
-  applyThemeMode(currentThemeMode);
+  currentSettings = settings;
+  applyThemeMode(currentSettings.themeMode);
 
   registerIpc(appContext);
   await createMainWindow();
 
   nativeTheme.on("updated", () => {
-    if (currentThemeMode === "system") {
+    if (currentSettings.themeMode === "system") {
       emitThemeState();
     }
   });
@@ -54,16 +69,17 @@ main().catch((error: unknown) => {
 });
 
 async function createMainWindow(): Promise<void> {
-  const appRoot = app.getAppPath();
-  const preloadPath = path.join(appRoot, "src", "desktop", "preload.cjs");
-  const htmlPath = path.join(appRoot, "src", "desktop", "renderer", "index.html");
+  const preloadPath = path.join(desktopRoot, "preload.cjs");
+  const htmlPath = path.join(desktopRoot, "renderer", "index.html");
+  const initialThemeState = getThemeState();
 
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 920,
     minWidth: 1160,
     minHeight: 760,
-    backgroundColor: "#0f1115",
+    show: false,
+    backgroundColor: WINDOW_BACKGROUND[initialThemeState.resolvedTheme],
     autoHideMenuBar: true,
     webPreferences: {
       preload: preloadPath,
@@ -72,14 +88,23 @@ async function createMainWindow(): Promise<void> {
     }
   });
 
+  mainWindow.once("ready-to-show", () => {
+    mainWindow?.show();
+  });
+
   await mainWindow.loadFile(htmlPath);
 }
 
 function registerIpc(context: AppContext): void {
+  ipcMain.on("desktop:get-bootstrap-state", (event) => {
+    event.returnValue = getDesktopBootstrap(context.runtimePaths);
+  });
   ipcMain.handle("desktop:get-doctor-snapshot", async () => getDoctorSnapshot(context));
   ipcMain.handle("desktop:get-hero-text", async () => getHeroText(context.runtimePaths));
   ipcMain.handle("desktop:get-theme-state", async () => getThemeState());
   ipcMain.handle("desktop:set-theme-mode", async (_event, themeMode: ThemeMode) => setThemeMode(themeMode));
+  ipcMain.handle("desktop:get-output-directory-state", async () => getOutputDirectoryState(context.runtimePaths));
+  ipcMain.handle("desktop:choose-output-directory", async () => chooseOutputDirectory(context.runtimePaths));
   ipcMain.handle("desktop:list-presets", async () => context.presetStore.list());
   ipcMain.handle("desktop:pick-files", async () => pickFiles());
   ipcMain.handle("desktop:pick-folder", async () => pickFolder());
@@ -99,23 +124,53 @@ function registerIpc(context: AppContext): void {
   });
 }
 
+function getDesktopBootstrap(runtimePaths: RuntimePaths): DesktopBootstrap {
+  return {
+    initialTheme: getThemeState(),
+    initialOutputDirectory: getOutputDirectoryState(runtimePaths)
+  };
+}
+
 function getThemeState(): ThemeState {
   return {
-    themeMode: currentThemeMode,
+    themeMode: currentSettings.themeMode,
     resolvedTheme: nativeTheme.shouldUseDarkColors ? "dark" : "light"
   };
 }
 
 async function setThemeMode(themeMode: ThemeMode): Promise<ThemeState> {
-  currentThemeMode = normalizeThemeMode(themeMode);
-  applyThemeMode(currentThemeMode);
-  await settingsStore?.write({ themeMode: currentThemeMode });
+  currentSettings = {
+    ...currentSettings,
+    themeMode: normalizeThemeMode(themeMode)
+  };
+  applyThemeMode(currentSettings.themeMode);
+  await writeSettings();
   emitThemeState();
   return getThemeState();
 }
 
+function getOutputDirectoryState(runtimePaths: RuntimePaths): OutputDirectoryState {
+  return {
+    outputRootDir: currentSettings.outputRootDir ?? runtimePaths.outputDir
+  };
+}
+
 function applyThemeMode(themeMode: ThemeMode): void {
   nativeTheme.themeSource = themeMode;
+}
+
+async function chooseOutputDirectory(runtimePaths: RuntimePaths): Promise<OutputDirectoryState | null> {
+  const outputRootDir = await pickFolder("选择默认输出目录", getOutputDirectoryState(runtimePaths).outputRootDir);
+  if (!outputRootDir) {
+    return null;
+  }
+
+  currentSettings = {
+    ...currentSettings,
+    outputRootDir
+  };
+  await writeSettings();
+  return getOutputDirectoryState(runtimePaths);
 }
 
 function emitThemeState(): void {
@@ -209,9 +264,14 @@ async function pickFiles(): Promise<string[]> {
   return result.canceled ? [] : result.filePaths;
 }
 
-async function pickFolder(): Promise<string | null> {
+async function writeSettings(): Promise<void> {
+  await settingsStore?.write(currentSettings);
+}
+
+async function pickFolder(title = "选择文件夹", defaultPath?: string): Promise<string | null> {
   const options: OpenDialogOptions = {
-    title: "选择文件夹",
+    title,
+    defaultPath,
     properties: ["openDirectory"]
   };
   const result = mainWindow
@@ -223,7 +283,8 @@ async function pickFolder(): Promise<string | null> {
 
 async function createTask(context: AppContext, input: DesktopCreateTaskInput) {
   const inputPaths = await expandInputPaths(input.inputPaths);
-  const outputDir = input.outputDir ?? (await createTaskOutputDir(context.runtimePaths.outputDir));
+  const outputRootDir = input.outputDir ?? getOutputDirectoryState(context.runtimePaths).outputRootDir;
+  const outputDir = await createTaskOutputDir(outputRootDir);
   const task = context.taskManager.createTask({
     ...input,
     inputPaths,
