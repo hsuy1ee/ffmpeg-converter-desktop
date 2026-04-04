@@ -47,39 +47,23 @@ FFmpeg Converter Desktop is a local Windows media format converter built on top 
 
 ## Requirements
 
-- Windows
-- Node.js 20 or newer
-- Local `ffmpeg.exe`
-- Local `ffprobe.exe`
+- Windows 10/11 (64-bit)
+
+## Distribution
+
+- End users: download the Windows installer or portable build from GitHub `Releases`
+- Developers: clone the repository and follow the "Development" section below
 
 ## Quick Start
 
-1. Install dependencies:
+1. Open the GitHub `Releases` page and download the latest version
+2. Installer build: run `FFmpeg-Converter-Setup-x.y.z.exe`
+3. Portable build: extract `win-unpacked` and launch `FFmpeg Converter Desktop.exe`
 
-```bash
-npm install
-```
+Notes:
 
-2. Prepare local dependencies in the following layout:
-
-```text
-ffmpeg/ffmpeg.exe
-ffmpeg/ffprobe.exe
-font/LXGWWenKai-Regular.ttf
-app-data/placeholders.json
-```
-
-3. Run typecheck:
-
-```bash
-npm run typecheck
-```
-
-4. Start the desktop app:
-
-```bash
-npm run dev:desktop
-```
+- Keep the entire `win-unpacked` folder together; copying only the `.exe` file is not enough
+- The app uses the bundled FFmpeg resources in the installation or application directory
 
 ## Available Commands
 
@@ -107,6 +91,35 @@ Build the Windows installer:
 npm run pack:win
 ```
 
+## Development
+
+1. Install dependencies:
+
+```bash
+npm install
+```
+
+2. Prepare the runtime assets in this layout:
+
+```text
+ffmpeg/ffmpeg.exe
+ffmpeg/ffprobe.exe
+font/LXGWWenKai-Regular.ttf
+app-data/placeholders.json
+```
+
+3. Run typecheck:
+
+```bash
+npm run typecheck
+```
+
+4. Start the desktop app:
+
+```bash
+npm run dev:desktop
+```
+
 ## Packaging as EXE
 
 Run the following command to build the Windows installer:
@@ -117,26 +130,27 @@ npm run pack:win
 
 Build outputs are generated in:
 
-- `release/FFmpeg-Converter-Setup-0.1.0.exe`
+- `release/FFmpeg-Converter-Setup-x.y.z.exe`
 - `release/win-unpacked/`
 
 Notes:
 
-- `FFmpeg-Converter-Setup-0.1.0.exe` is the installer build
+- `FFmpeg-Converter-Setup-x.y.z.exe` is the installer build
 - `release/win-unpacked/FFmpeg Converter Desktop.exe` can be launched directly without installation
 
 For the unpacked build, the whole `win-unpacked` directory must stay together. Copying only the single `.exe` file is not enough.
 
 ## Resource Notes
 
-- Executables under `ffmpeg/` are not committed to GitHub
-- The font file under `font/` is not committed to GitHub
-- `app-data/placeholders.json` is used for random hero text
-- `.runtime/`, `dist/`, `release/`, and `output/` are generated runtime or build artifacts and are excluded from version control
+- `ffmpeg/`: FFmpeg executables required by the application
+- `font/`: font assets used by the desktop interface
+- `app-data/placeholders.json`: source data for the rotating header text
+- `release/`: packaged installer and portable build output
+- `dist/`, `output/`, and `.runtime/`: generated build or runtime directories
 
 ## Notes
 
-- The project currently targets Windows desktop only
-- `ffplay.exe` is not included in packaging
-- The app cannot run completely without `ffmpeg.exe`, `ffprobe.exe`, and the required font file
-- The installer is currently unsigned, so Windows may show a security warning
+- The current release targets Windows desktop only
+- The installer is unsigned, so Windows may display a security prompt on first launch
+- For the portable build, keep the directory structure intact before launching
+- The app requires `ffmpeg.exe`, `ffprobe.exe`, and the bundled resource files to run correctly

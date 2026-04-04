@@ -47,39 +47,23 @@ FFmpeg Converter Desktop 是一个面向 Windows 的本地音视频格式转换�
 
 ## 环境要求
 
-- Windows
-- Node.js 20 或更高版本
-- 本地可用的 `ffmpeg.exe`
-- 本地可用的 `ffprobe.exe`
+- Windows 10/11（64 位）
+
+## 获取方式
+
+- 普通使用：直接从 GitHub `Releases` 下载 Windows 安装包或免安装版
+- 二次开发：克隆仓库后按下方“开发启动”步骤运行项目
 
 ## 快速开始
 
-1. 安装依赖：
+1. 打开 GitHub `Releases` 页面，下载最新版本
+2. 安装包版：运行 `FFmpeg-Converter-Setup-x.y.z.exe` 完成安装
+3. 免安装版：解压 `win-unpacked` 后，双击 `FFmpeg Converter Desktop.exe` 启动
 
-```bash
-npm install
-```
+说明：
 
-2. 按以下目录准备本地依赖：
-
-```text
-ffmpeg/ffmpeg.exe
-ffmpeg/ffprobe.exe
-font/LXGWWenKai-Regular.ttf
-app-data/placeholders.json
-```
-
-3. 进行类型检查：
-
-```bash
-npm run typecheck
-```
-
-4. 启动桌面程序：
-
-```bash
-npm run dev:desktop
-```
+- 免安装版需要保留整个 `win-unpacked` 目录，不能只单独拷贝其中的 `.exe` 文件
+- 应用运行时会使用安装目录或程序目录中的 `ffmpeg` 资源，无需额外手动配置命令行环境
 
 ## 可用命令
 
@@ -107,6 +91,35 @@ Windows 安装包打包：
 npm run pack:win
 ```
 
+## 开发启动
+
+1. 安装依赖：
+
+```bash
+npm install
+```
+
+2. 按以下目录准备运行资源：
+
+```text
+ffmpeg/ffmpeg.exe
+ffmpeg/ffprobe.exe
+font/LXGWWenKai-Regular.ttf
+app-data/placeholders.json
+```
+
+3. 进行类型检查：
+
+```bash
+npm run typecheck
+```
+
+4. 启动桌面程序：
+
+```bash
+npm run dev:desktop
+```
+
 ## 打包为 EXE
 
 执行以下命令后可生成 Windows 安装包：
@@ -117,26 +130,27 @@ npm run pack:win
 
 打包成功后，产物位于：
 
-- `release/FFmpeg-Converter-Setup-0.1.0.exe`
+- `release/FFmpeg-Converter-Setup-x.y.z.exe`
 - `release/win-unpacked/`
 
 其中：
 
-- `FFmpeg-Converter-Setup-0.1.0.exe` 为安装包版本
+- `FFmpeg-Converter-Setup-x.y.z.exe` 为安装包版本
 - `release/win-unpacked/FFmpeg Converter Desktop.exe` 为可直接双击启动的免安装目录版
 
 免安装目录版需要保留整个 `win-unpacked` 目录，不能只单独拷贝一个 `.exe` 文件。
 
 ## 资源说明
 
-- `ffmpeg/` 目录中的可执行文件不会提交到 GitHub
-- `font/` 目录中的字体文件不会提交到 GitHub
-- `app-data/placeholders.json` 用于顶部随机占位文案
-- `.runtime/`、`dist/`、`release/`、`output/` 为运行或构建产物，不进入版本库
+- `ffmpeg/`：应用运行所需的 FFmpeg 可执行文件
+- `font/`：界面显示所需字体资源
+- `app-data/placeholders.json`：首页顶部文案数据
+- `release/`：打包后的安装包与免安装版输出目录
+- `dist/`、`output/`、`.runtime/`：构建或运行过程中生成的目录
 
 ## 注意事项
 
-- 当前项目仅面向 Windows 桌面环境
-- 打包时默认不包含 `ffplay.exe`
-- 若缺少 `ffmpeg.exe`、`ffprobe.exe` 或字体文件，应用将无法完整运行
-- 安装包未配置代码签名，Windows 可能出现安全提示
+- 当前版本仅支持 Windows 桌面环境
+- 安装包未进行代码签名，首次运行时 Windows 可能显示安全提示
+- 免安装版请保持目录结构完整后再启动
+- 若运行目录缺少 `ffmpeg.exe`、`ffprobe.exe` 或必要资源文件，应用将无法正常工作
